@@ -10,7 +10,7 @@ Your copy comes with three pieces that already work together:
 - `.github/workflows/firmware.yml` builds the project on every push to `main` and every pull request, and when you push a tag such as `v1.0.1` it uploads that build to your SimpleOTA project with [simpleOTA-actions](https://github.com/wassie-dev/simpleOTA-actions).
 - `scripts/build.sh` builds the same firmware on your computer for the first USB flash.
 
-The firmware uses the [wassie-dev/simpleota](https://components.espressif.com/components/wassie-dev/simpleota) component at version 1.0.0 and checks in with https://simpleota.com. This starter does not sign firmware, so the release workflow uploads the application binary unsigned and the release action records it as security `basic`, which is what the Actions summary shows.
+The firmware uses the [wassie-dev/simpleota](https://components.espressif.com/components/wassie-dev/simpleota) component at version 1.2.0 and checks in with https://simpleota.com. This starter does not sign firmware, so the release workflow uploads the application binary unsigned and the release action records it as security `basic`, which is what the Actions summary shows.
 
 ## Before you start
 
@@ -39,7 +39,7 @@ Create one project, then collect three values: the device token, which goes in `
 
 1. Sign in and open the dashboard.
 2. Click **Projects**, then **New project**.
-3. Give the project a name, and SimpleOTA generates the slug from it. If you want a different slug, use **Edit** next to that field; the docs recommend a lowercase hyphenated form such as `office-thermostat`.
+3. Give the project a name. SimpleOTA generates the slug from the name and adds a short random suffix, so `Office Thermostat` becomes something like `office-thermostat-3f9a2c`.
 4. Save.
 
 You cannot change the name or the slug later, because the only way to do that is to delete the project and create it again, which also deletes the project's devices, artifacts, and build counter.
@@ -175,7 +175,7 @@ simpleota: check: no update (no_active_deployment)
 
 `chip=` is the target you built, `keys=0` means this build has no pinned signing key, and `rollback=1` means a new image runs as a trial that can return to the previous one, which this project turns on with the bootloader rollback setting in `sdkconfig.defaults`. The words in parentheses on the last line are the server's status, which is `no_active_deployment` until your project has a release to roll out, and `up_to_date` once the board is already running the latest one. The check runs in the background, so it can show up just before or just after the version line.
 
-The warning on the third line is normal after a USB flash. SimpleOTA didn't install this firmware, so the board reports build 0, which lets the server offer it the release you publish. If you later flash release files over USB, for example at a factory, see [When to set `image_build`](https://github.com/wassie-dev/simpleOTAClient-ESP-IDF/blob/v1.0.0/simpleota/README.md#when-to-set-image_build) in the component's README.
+The warning on the third line is normal after a USB flash. SimpleOTA didn't install this firmware, so the board reports build 0, which lets the server offer it the release you publish. If you later flash release files over USB, for example at a factory, see [When to set `image_build`](https://github.com/wassie-dev/simpleOTAClient-ESP-IDF/blob/v1.2.0/simpleota/README.md#when-to-set-image_build) in the component's README.
 
 The program waits until Wi-Fi has an IP address before it starts the client. Leave the board powered if you want to watch the first release arrive, and quit the monitor with Ctrl+] when you are done.
 
@@ -321,6 +321,12 @@ The job summary heading `SimpleOTA upload skipped` means the tag compiled but wa
 ## Help
 
 See the [SimpleOTA documentation](https://wiki.simpleota.com/).
+
+## Related
+
+- [simpleOTA-starter-arduino](https://github.com/wassie-dev/simpleOTA-starter-arduino) is the same starter for ESP32 Arduino projects.
+- [SimpleOTAClient on PlatformIO](https://registry.platformio.org/libraries/xanderwasserman/SimpleOTAClient) is the client library for PlatformIO projects.
+- [simpleOTA-cli](https://github.com/wassie-dev/simpleOTA-cli) signs, uploads, and rolls out firmware from your terminal.
 
 ## License
 
