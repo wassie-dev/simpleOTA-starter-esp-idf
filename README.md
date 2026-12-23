@@ -325,7 +325,7 @@ See the [SimpleOTA documentation](https://wiki.simpleota.com/).
 ## Related
 
 - [simpleOTA-starter-arduino](https://github.com/wassie-dev/simpleOTA-starter-arduino) is the same starter for ESP32 Arduino projects.
-- [SimpleOTAClient on PlatformIO](https://registry.platformio.org/libraries/xanderwasserman/SimpleOTAClient) is the client library for PlatformIO projects.
+- [SimpleOTAClient on PlatformIO](https://registry.platformio.org/libraries/wassie-dev/SimpleOTAClient) is the client library for PlatformIO projects.
 - [simpleOTA-cli](https://github.com/wassie-dev/simpleOTA-cli) signs, uploads, and rolls out firmware from your terminal.
 
 ## License
