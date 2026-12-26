@@ -10,7 +10,7 @@ Your copy comes with three pieces that already work together:
 - `.github/workflows/firmware.yml` builds the project on every push to `main` and every pull request, and when you push a tag such as `v1.0.1` it uploads that build to your SimpleOTA project with [simpleOTA-actions](https://github.com/wassie-dev/simpleOTA-actions).
 - `scripts/build.sh` builds the same firmware on your computer for the first USB flash.
 
-The firmware uses the [wassie-dev/simpleota](https://components.espressif.com/components/wassie-dev/simpleota) component at version 1.3.0 and checks in with https://simpleota.com. This starter does not sign firmware, so the release workflow uploads the application binary unsigned and the release action records it as security `basic`, which is what the Actions summary shows.
+The firmware uses the [wassie-dev/simpleota](https://components.espressif.com/components/wassie-dev/simpleota) component at version 1.3.0 and checks in with [simpleota.com](https://simpleota.com). This starter does not sign firmware, so the release workflow uploads the application binary unsigned and the release action records it as security `basic`, which is what the Actions summary shows.
 
 ## Before you start
 
@@ -281,6 +281,18 @@ The board keeps its device token through updates and rollbacks, so `registered` 
 
 The bootloader rollback setting from the first USB flash is what makes that trial safe. A new image gets exactly one attempt until it is confirmed, and if it crashes or loses power before then, the next boot returns to the previous application, which is still in the other OTA slot. The component also gives the new image 300 seconds, the window in the trial line above, to finish a successful check-in, and if it stays running but never confirms in that window, the monitor shows `simpleota: confirm_timeout: rolling back to build 0` and the board reboots into the previous application, which here is the build 0 image from your first USB flash. The boot that comes back logs `simpleota: back on the previous image (confirm_timeout)`, and because the previous build number is restored, a later fixed release can be offered again.
 
+## Moving from a device token
+
+Use these steps if your boards run an earlier copy of this starter, with a device token compiled in. The [moving guide](https://wiki.simpleota.com/guides/moving-to-registration-tokens/) covers the details.
+
+1. Update your copy to this version of the starter. Registration needs `wassie-dev/simpleota` 1.3.0, which `main/idf_component.yml` sets.
+2. Create a registration token as described under Set up SimpleOTA.
+3. In `sdkconfig.secrets`, replace `CONFIG_EXAMPLE_SIMPLEOTA_TOKEN` with `CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN` and set it to the registration token. Then delete `sdkconfig` and run `idf.py set-target` again.
+4. In GitHub, add the `SIMPLEOTA_REGISTRATION_TOKEN` secret, which replaces `SIMPLEOTA_DEVICE_TOKEN`.
+5. Try one board first: build and flash it over USB before you push a tag, because a tag rolls out to every board on the `stable` channel.
+6. The board is marked **Waiting to register** in the **Devices** list. Select it and click **Allow registration**, then reset the board so it asks again right away.
+7. Push a release tag, and allow the other boards the same way after they update.
+
 ## Troubleshooting
 
 These are the failures the scripts and the workflow print.
@@ -309,9 +321,11 @@ The job summary heading `SimpleOTA upload skipped` means the tag compiled but wa
 
 `wifi: disconnected; retrying` The board cannot join the network compiled into this firmware, which comes from `sdkconfig.secrets` on a USB flash and from `SIMPLEOTA_WIFI_SSID` and `SIMPLEOTA_WIFI_PASSWORD` on a tag build. The version line does not appear until `wifi: got IP`, so check the SSID and password, then flash again.
 
+`simpleota: server rejected the token (HTTP 401)` If `registration failed (HTTP 401)` follows, see the next entry. Otherwise, check the token in `sdkconfig.secrets`. A local `idf.py build` does not run `scripts/secrets.sh`, so a leftover placeholder or another value that does not start with `soto_reg_` is sent as a check-in token instead of registering the board, and SimpleOTA rejects it unless it is an older token that still works for check-ins. Put the registration token in `sdkconfig.secrets`, delete `sdkconfig`, run `idf.py set-target` again with the same chip, then build and flash.
+
 `simpleota: registration failed (HTTP 401)` SimpleOTA does not know the registration token, or it was revoked. Check the token compiled into this firmware, or create a new one.
 
-`simpleota: not registered (approval_required)` The registration token works, but the project already has a device with this id and the board could not show that device's token. That happens after `erase-flash`, after a USB flash with a different registration token, or when an update moves a board from firmware with a compiled-in device token. The board keeps running and keeps asking, but gets no updates until you allow it. If you erased, reflashed, or moved this board yourself, open the device, which is marked **Waiting to register** in the **Devices** list, and click **Allow registration**. Otherwise leave the request, because it may come from another board that uses the same id.
+`simpleota: not registered (approval_required)` The registration token works, but the project already has a device with this id and the board could not show that device's token. That happens after `erase-flash`, after a USB flash with a different registration token, or when an update moves a board from firmware with a compiled-in device token. The board keeps running and keeps asking, but gets no updates until you allow it. While it waits, `check: failed (HTTP 200)` or `check: failed (HTTP 401)` is normal. If you erased, reflashed, or moved this board yourself, open the device, which is marked **Waiting to register** in the **Devices** list, and click **Allow registration**. Otherwise leave the request, because it may come from another board that uses the same id.
 
 `simpleota: not registered (registration_closed)` The board is new and **Accept new boards** is off on the project page. For any other status in the parentheses, see [When a device does not register](https://github.com/wassie-dev/simpleOTAClient-ESP-IDF/blob/v1.3.0/simpleota/README.md#when-a-device-does-not-register) in the component's README.
 
