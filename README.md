@@ -289,9 +289,11 @@ Use these steps if your boards run an earlier copy of this starter, with a devic
 2. Create a registration token as described under Set up SimpleOTA.
 3. In `sdkconfig.secrets`, replace `CONFIG_EXAMPLE_SIMPLEOTA_TOKEN` with `CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN` and set it to the registration token. Then delete `sdkconfig` and run `idf.py set-target` again.
 4. In GitHub, add the `SIMPLEOTA_REGISTRATION_TOKEN` secret, which replaces `SIMPLEOTA_DEVICE_TOKEN`.
-5. Try one board first: build and flash it over USB before you push a tag, because a tag rolls out to every board on the `stable` channel.
+5. Try one board before you push a tag, because a tag rolls out to every board on the `stable` channel. Do one of these:
+   - Over USB: first pause or complete every active deployment on the **Deployments** page, which **Advanced** mode shows, and do not resume it. A USB-flashed board reports build 0, so an active deployment would put the old firmware back as soon as the board registers. Then build and flash the board.
+   - Over the air: upload a new build and deploy it to one board or a small percentage, as the moving guide describes.
 6. The board is marked **Waiting to register** in the **Devices** list. Select it and click **Allow registration**, then reset the board so it asks again right away.
-7. Push a release tag, and allow the other boards the same way after they update.
+7. Leave **Accept new boards** turned on, push a release tag, and allow the other boards the same way after they update. If several boards shared a device token, those whose device ID is not in the project register as new devices instead of showing **Waiting to register**.
 
 ## Troubleshooting
 
@@ -321,7 +323,7 @@ The job summary heading `SimpleOTA upload skipped` means the tag compiled but wa
 
 `wifi: disconnected; retrying` The board cannot join the network compiled into this firmware, which comes from `sdkconfig.secrets` on a USB flash and from `SIMPLEOTA_WIFI_SSID` and `SIMPLEOTA_WIFI_PASSWORD` on a tag build. The version line does not appear until `wifi: got IP`, so check the SSID and password, then flash again.
 
-`simpleota: server rejected the token (HTTP 401)` If `registration failed (HTTP 401)` follows, see the next entry. Otherwise, check the token in `sdkconfig.secrets`. A local `idf.py build` does not run `scripts/secrets.sh`, so a leftover placeholder or another value that does not start with `soto_reg_` is sent as a check-in token instead of registering the board, and SimpleOTA rejects it unless it is an older token that still works for check-ins. Put the registration token in `sdkconfig.secrets`, delete `sdkconfig`, run `idf.py set-target` again with the same chip, then build and flash.
+`simpleota: server rejected the token (HTTP 401)` If `registration failed` or `not registered` follows, see those entries below. For example, a board whose device token was revoked logs `not registered (approval_required)` and needs **Allow registration**, not a new flash. If neither follows, check the token in `sdkconfig.secrets`. A local `idf.py build` does not run `scripts/secrets.sh`, so a leftover placeholder or another value that does not start with `soto_reg_` is sent as a check-in token instead of registering the board, and SimpleOTA rejects it unless it is an older token that still works for check-ins. Put the registration token in `sdkconfig.secrets`, delete `sdkconfig`, run `idf.py set-target` again with the same chip, then build and flash.
 
 `simpleota: registration failed (HTTP 401)` SimpleOTA does not know the registration token, or it was revoked. Check the token compiled into this firmware, or create a new one.
 
