@@ -8,10 +8,12 @@ config EXAMPLE_WIFI_PASSWORD
     string "Wi-Fi password"
     default "your-password"
 
-config EXAMPLE_SIMPLEOTA_TOKEN
-    string "SimpleOTA device token"
-    default "your-device-token"
+config EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN
+    string "SimpleOTA registration token"
+    default "your-registration-token"
     help
-        Device token from the SimpleOTA dashboard.
+        Registration token (soto_reg_...) from the SimpleOTA project page.
+        It is the same for every board. Never put a device or project token
+        here.
 
 endmenu

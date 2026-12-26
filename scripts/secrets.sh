@@ -18,7 +18,7 @@ value_is_placeholder() {
 
 allowed_secret_option() {
   case "$1" in
-    CONFIG_EXAMPLE_WIFI_SSID|CONFIG_EXAMPLE_WIFI_PASSWORD|CONFIG_EXAMPLE_SIMPLEOTA_TOKEN)
+    CONFIG_EXAMPLE_WIFI_SSID|CONFIG_EXAMPLE_WIFI_PASSWORD|CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN)
       return 0
       ;;
   esac
@@ -35,7 +35,7 @@ validate_secrets_file() {
       continue
     fi
     if [[ ! "${line}" =~ ^(CONFIG_[A-Za-z0-9_]+)=(.*)$ ]]; then
-      echo "sdkconfig.secrets contains a line other than the Wi-Fi SSID, Wi-Fi password, and device token options." >&2
+      echo "sdkconfig.secrets contains a line other than the Wi-Fi SSID, Wi-Fi password, and registration token options." >&2
       exit 1
     fi
     key="${BASH_REMATCH[1]}"
@@ -57,15 +57,19 @@ validate_secrets_file() {
       echo "sdkconfig.secrets uses a placeholder value." >&2
       exit 1
     fi
+    if [[ "${key}" == CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN && "${value}" != soto_reg_* ]]; then
+      echo "The registration token must start with soto_reg_." >&2
+      exit 1
+    fi
     case "${key}" in
       CONFIG_EXAMPLE_WIFI_SSID) has_ssid=1 ;;
       CONFIG_EXAMPLE_WIFI_PASSWORD) has_pass=1 ;;
-      CONFIG_EXAMPLE_SIMPLEOTA_TOKEN) has_token=1 ;;
+      CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN) has_token=1 ;;
     esac
   done < "${file}"
 
   if [[ "${has_ssid}" -eq 0 || "${has_pass}" -eq 0 || "${has_token}" -eq 0 ]]; then
-    echo "sdkconfig.secrets does not set the Wi-Fi and device token options." >&2
+    echo "sdkconfig.secrets does not set the Wi-Fi and registration token options." >&2
     exit 1
   fi
 }
@@ -107,7 +111,7 @@ write_secrets() {
   local tmp
   require_secret SIMPLEOTA_WIFI_SSID || missing=1
   require_secret SIMPLEOTA_WIFI_PASSWORD || missing=1
-  require_secret SIMPLEOTA_DEVICE_TOKEN || missing=1
+  require_secret SIMPLEOTA_REGISTRATION_TOKEN || missing=1
   if [[ "${missing}" -ne 0 ]]; then
     exit 1
   fi
@@ -117,7 +121,7 @@ write_secrets() {
   {
     printf 'CONFIG_EXAMPLE_WIFI_SSID="%s"\n' "$(kconfig_escape "${SIMPLEOTA_WIFI_SSID}")"
     printf 'CONFIG_EXAMPLE_WIFI_PASSWORD="%s"\n' "$(kconfig_escape "${SIMPLEOTA_WIFI_PASSWORD}")"
-    printf 'CONFIG_EXAMPLE_SIMPLEOTA_TOKEN="%s"\n' "$(kconfig_escape "${SIMPLEOTA_DEVICE_TOKEN}")"
+    printf 'CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN="%s"\n' "$(kconfig_escape "${SIMPLEOTA_REGISTRATION_TOKEN}")"
   } > "${tmp}"
   validate_secrets_file "${tmp}"
   mv "${tmp}" "${DEST}"
