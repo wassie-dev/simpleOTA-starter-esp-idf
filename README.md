@@ -10,7 +10,7 @@ Your copy comes with three pieces that already work together:
 - `.github/workflows/firmware.yml` builds the project on every push to `main` and every pull request, and when you push a tag such as `v1.0.1` it uploads that build to your SimpleOTA project with [simpleOTA-actions](https://github.com/wassie-dev/simpleOTA-actions).
 - `scripts/build.sh` builds the same firmware on your computer for the first USB flash.
 
-The firmware uses the [wassie-dev/simpleota](https://components.espressif.com/components/wassie-dev/simpleota) component at version 1.2.0 and checks in with https://simpleota.com. This starter does not sign firmware, so the release workflow uploads the application binary unsigned and the release action records it as security `basic`, which is what the Actions summary shows.
+The firmware uses the [wassie-dev/simpleota](https://components.espressif.com/components/wassie-dev/simpleota) component at version 1.3.0 and checks in with [simpleota.com](https://simpleota.com). This starter does not sign firmware, so the release workflow uploads the application binary unsigned and the release action records it as security `basic`, which is what the Actions summary shows.
 
 ## Before you start
 
@@ -33,7 +33,7 @@ cd YOUR_REPO
 
 ## Set up SimpleOTA
 
-Create one project, then collect three values: the device token, which goes in `sdkconfig.secrets` and in GitHub, and the API token and project ID, which go in GitHub only. The [first project](https://wiki.simpleota.com/getting-started/first-project/) guide covers creating the project and finding its ID, the [device tokens](https://wiki.simpleota.com/guides/device-tokens/) guide covers the device token, and the [tokens](https://wiki.simpleota.com/dashboard/tokens/) page explains the API token's scopes.
+Create one project, then collect three values: the registration token, which goes in `sdkconfig.secrets` and in GitHub, and the API token and project ID, which go in GitHub only. The [first project](https://wiki.simpleota.com/getting-started/first-project/) guide covers creating the project and finding its ID, the [registration and device tokens](https://wiki.simpleota.com/guides/device-tokens/) guide covers the registration token, and the [tokens](https://wiki.simpleota.com/dashboard/tokens/) page explains the API token's scopes.
 
 ### Create the project
 
@@ -48,35 +48,24 @@ You cannot change the name or the slug later, because the only way to do that is
 
 Open the project and copy the **Project ID**, the UUID under the project name, with its copy button. It goes in the `SIMPLEOTA_PROJECT_ID` repository variable (a variable, not a secret), because API calls address the project by this UUID and the slug is only a label for people.
 
-### Create the device token
+### Create the registration token
 
-This firmware sends the board's Wi-Fi station MAC as its device id, written in lowercase hexadecimal with colons like `aa:bb:cc:dd:ee:ff`. A device token works for exactly one device id and cannot register a device that does not exist yet, so create the device row before the first flash and enter that MAC as the device id.
-
-The ESP-IDF 5.5 line installs esptool 4, and you need to load the ESP-IDF v5.5.5 environment (`. $IDF_PATH/export.sh` with `IDF_PATH` pointing at your v5.5.5 install, or the ESP-IDF terminal on Windows) before you run `esptool.py` or `idf.py`, as [Espressif's get-started guide for v5.5.5](https://docs.espressif.com/projects/esp-idf/en/v5.5.5/esp32/get-started/index.html) describes. Then print the address programmed into the chip:
-
-```bash
-esptool.py -p PORT read_mac
-```
-
-Replace `PORT` with the board's serial port. The command prints the base MAC, which under Espressif's default MAC allocation is the same Wi-Fi station MAC this firmware sends. If the output has a `BASE MAC` line, use that one, because on chips such as the ESP32-C6 the plain `MAC` line is a longer eight-byte value. Rewrite the base MAC in lowercase with colons before you paste it into Add device.
+The firmware carries one registration token, the same one for every board, and it can only register boards. On its first check a board registers with it, receives a device token of its own, and stores that in its NVS flash partition for every later check-in, so you never handle a device token and no device token is in the firmware.
 
 1. Open the project.
-2. In the **Devices** card, click **Add device**.
-3. Enter the MAC as the device id and leave out hardware metadata, since the board reports its chip and framework on its first check-in.
-4. Submit the form.
-5. Copy the raw token from the yellow alert box right away, because it is shown once and cannot be retrieved again.
+2. Under **Registration tokens**, click **New**, then **Create registration token**.
+3. Copy the token right away, because it is shown once. You can use the same one for every board.
+4. Leave **Accept new boards** on, so a new board can register by itself.
 
-The token starts with `soto_dev_` and is the value for `CONFIG_EXAMPLE_SIMPLEOTA_TOKEN` in `sdkconfig.secrets` and for the `SIMPLEOTA_DEVICE_TOKEN` repository secret. This starter compiles that one token into the firmware, so the firmware you flash and the firmware CI builds both authenticate as this device.
-
-If the device row already exists, the device tokens guide also describes issuing the token from the device itself: open it from the Devices list and, in the **Authentication** section of its detail page, click **Issue token** (or **Rotate token** if one already exists), then copy the raw token from the yellow alert box. A brand new board has not checked in yet, so **Add device** is the path that gives you a token before the first flash.
+The token starts with `soto_reg_` and is the value for `CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN` in `sdkconfig.secrets` and for the `SIMPLEOTA_REGISTRATION_TOKEN` repository secret.
 
 ### Create the API token
 
-The upload needs a project API token with the `api` scope. A project token's scopes are checkboxes and a new token defaults to `device` only, which can only check for updates, while `api` is the scope that can upload firmware and manage deployments. This token never goes on the board, because the firmware uses the device token above.
+The upload needs a project API token, which can upload firmware and manage deployments. This token never goes on the board, because the firmware uses the registration token above.
 
 1. Open the project.
-2. On the **Project API tokens** card, click **Issue token**.
-3. Include the `api` scope, and give the token a name you will recognize later, such as `ci-upload`.
+2. Click **Issue API token**.
+3. Give the token a name you will recognize later, such as `ci-upload`, and click **Issue**.
 4. Copy the token right away, because it is shown once and SimpleOTA stores only a hash.
 
 The token starts with `soto_proj_` and is the value for the `SIMPLEOTA_API_TOKEN` repository secret.
@@ -93,7 +82,7 @@ Use the same name for the `SIMPLEOTA_CHIP` repository variable in the GitHub sec
 
 ## Add local secrets
 
-The project reads the Wi-Fi credentials and the device token from `sdkconfig.secrets`, which is gitignored. Copy the example, then replace the three placeholders:
+The project reads the Wi-Fi credentials and the registration token from `sdkconfig.secrets`, which is gitignored. Copy the example, then replace the three placeholders:
 
 ```bash
 cp sdkconfig.secrets.example sdkconfig.secrets
@@ -104,25 +93,26 @@ The example contains these lines:
 ```
 CONFIG_EXAMPLE_WIFI_SSID="your-ssid"
 CONFIG_EXAMPLE_WIFI_PASSWORD="your-password"
-CONFIG_EXAMPLE_SIMPLEOTA_TOKEN="your-device-token"
+CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN="your-registration-token"
 ```
 
 | Option | What to put in the quotes |
 | --- | --- |
 | `CONFIG_EXAMPLE_WIFI_SSID` | The Wi-Fi network name. In menuconfig this option is **Wi-Fi SSID**. |
 | `CONFIG_EXAMPLE_WIFI_PASSWORD` | The Wi-Fi password. In menuconfig this option is **Wi-Fi password**. |
-| `CONFIG_EXAMPLE_SIMPLEOTA_TOKEN` | The device token from the yellow alert box. In menuconfig this option is **SimpleOTA device token**. |
+| `CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN` | The registration token (`soto_reg_...`). In menuconfig this option is **SimpleOTA registration token**. |
 
 Fill in this file before you run `idf.py set-target` in the flash section, because ESP-IDF applies `sdkconfig.defaults` and `sdkconfig.secrets` only when it creates `sdkconfig` and does not re-read them after that. If you change `sdkconfig.secrets` later, delete `sdkconfig` and run `idf.py set-target` again with the same chip.
 
 A release build uses `scripts/secrets.sh` to accept or reject this file. Blank lines are allowed, and so is a comment line whose first non-whitespace character is `#`, but every other line must be one of the three options above with its value wrapped in double quotes. The script rejects anything else:
 
-- A line that is not one `CONFIG_...=` setting is rejected with `sdkconfig.secrets contains a line other than the Wi-Fi SSID, Wi-Fi password, and device token options.`
+- A line that is not one `CONFIG_...=` setting is rejected with `sdkconfig.secrets contains a line other than the Wi-Fi SSID, Wi-Fi password, and registration token options.`
 - Any other `CONFIG_` name is rejected with `sdkconfig.secrets must not set <name>.`
 - A value that is not wrapped in double quotes is rejected with `sdkconfig.secrets has a malformed <name> line.`
 - An empty value, or a value that is only spaces, is rejected with `sdkconfig.secrets sets a blank <name>.`
-- A value that is still `your-ssid`, `your-password`, or `your-device-token` is rejected with `sdkconfig.secrets uses a placeholder value.`
-- A file that omits any of the three options is rejected with `sdkconfig.secrets does not set the Wi-Fi and device token options.`
+- A value that is still `your-ssid`, `your-password`, or `your-registration-token` is rejected with `sdkconfig.secrets uses a placeholder value.`
+- A registration token that does not start with `soto_reg_`, such as a device token or a project token, is rejected with `The registration token must start with soto_reg_.`
+- A file that omits any of the three options is rejected with `sdkconfig.secrets does not set the Wi-Fi and registration token options.`
 
 If a release check runs and the file is not there, the script stops with `Release build is missing sdkconfig.secrets.` Running the script without `write` or `check` prints `Usage: secrets.sh write|check`. The workflow calls `write` on a tag, and `scripts/build.sh` calls `check` on a release build.
 
@@ -152,7 +142,7 @@ idf.py build
 idf.py -p PORT erase-flash
 ```
 
-`idf.py flash` writes the bootloader, the partition table, the OTA data, and the app, and leaves the rest of the flash alone, so an older layout can leave a SimpleOTA build number behind in NVS. The server then treats the board as already running that build and will not offer the update you just flashed. `idf.py erase-flash` clears the chip so the new table and a build number of 0 start clean, and a board that has never been flashed can skip the erase.
+`idf.py flash` writes the bootloader, the partition table, the OTA data, and the app, and leaves the rest of the flash alone, so an older layout can leave a SimpleOTA build number behind in NVS. The server then treats the board as already running that build and will not offer the update you just flashed. `idf.py erase-flash` clears the chip so the new table and a build number of 0 start clean, and a board that has never been flashed can skip the erase. The erase also removes the board's stored device token, so a board that your project already has waits for your permission to register again, as described under Troubleshooting.
 
 4. Flash the firmware and open the serial monitor:
 
@@ -162,7 +152,7 @@ idf.py -p PORT flash monitor
 
 This first flash installs the bootloader, the rollback setting inside it, and the partition table from `partitions.csv`, and over-the-air updates cannot change any of those because they only replace the application in the inactive slot. The table has two slots, `ota_0` and `ota_1`, and a serial flash boots `ota_0`, after which updates alternate between the two.
 
-A healthy first boot on a board you erased logs these lines, shown here without the level letter and timestamp the monitor prints in front of each one. `my-network` is whatever SSID you configured, the version is `PROJECT_VER` from `CMakeLists.txt`, and the build number is 0. The `device=` value is the Wi-Fi station MAC this firmware will check in as, and it has to be the device id you entered for the token.
+A healthy first boot on a board you erased logs these lines, shown here without the level letter and timestamp the monitor prints in front of each one. `my-network` is whatever SSID you configured, the version is `PROJECT_VER` from `CMakeLists.txt`, and the build number is 0. The `device=` value is the id the board registers under, which is its Wi-Fi station MAC.
 
 ```
 wifi: connecting to my-network ...
@@ -170,12 +160,13 @@ wifi: got IP
 simpleota: running an image SimpleOTA did not install; reporting build 0
 simpleota: init: device=aa:bb:cc:dd:ee:ff chip=esp32 build=0 keys=0 rollback=1
 example: version 1.0.0, build 0; OTA task started
+simpleota: registered
 simpleota: check: no update (no_active_deployment)
 ```
 
-`chip=` is the target you built, `keys=0` means this build has no pinned signing key, and `rollback=1` means a new image runs as a trial that can return to the previous one, which this project turns on with the bootloader rollback setting in `sdkconfig.defaults`. The words in parentheses on the last line are the server's status, which is `no_active_deployment` until your project has a release to roll out, and `up_to_date` once the board is already running the latest one. The check runs in the background, so it can show up just before or just after the version line.
+`chip=` is the target you built, `keys=0` means this build has no pinned signing key, and `rollback=1` means a new image runs as a trial that can return to the previous one, which this project turns on with the bootloader rollback setting in `sdkconfig.defaults`. `registered` appears once, when the board receives its own device token, and the board then shows up in the project's **Devices** list. The words in parentheses on the last line are the server's status, which is `no_active_deployment` until your project has a release to roll out, and `up_to_date` once the board is already running the latest one. The registration and the check run in the background, so they can show up just before or just after the version line.
 
-The warning on the third line is normal after a USB flash. SimpleOTA didn't install this firmware, so the board reports build 0, which lets the server offer it the release you publish. If you later flash release files over USB, for example at a factory, see [When to set `image_build`](https://github.com/wassie-dev/simpleOTAClient-ESP-IDF/blob/v1.2.0/simpleota/README.md#when-to-set-image_build) in the component's README.
+The warning on the third line is normal after a USB flash. SimpleOTA didn't install this firmware, so the board reports build 0, which lets the server offer it the release you publish. If you later flash release files over USB, for example at a factory, see [When to set `image_build`](https://github.com/wassie-dev/simpleOTAClient-ESP-IDF/blob/v1.3.0/simpleota/README.md#when-to-set-image_build) in the component's README.
 
 The program waits until Wi-Fi has an IP address before it starts the client. Leave the board powered if you want to watch the first release arrive, and quit the monitor with Ctrl+] when you are done.
 
@@ -189,14 +180,14 @@ The workflow in `.github/workflows/firmware.yml` reads four repository secrets a
 | --- | --- | --- | --- | --- | --- |
 | `SIMPLEOTA_WIFI_SSID` | Secret | Required on a version tag | Wi-Fi network name compiled into the tag build | The network the board should join | `my-network` |
 | `SIMPLEOTA_WIFI_PASSWORD` | Secret | Required on a version tag | Wi-Fi password compiled into the tag build | That network's password | the real password |
-| `SIMPLEOTA_DEVICE_TOKEN` | Secret | Required on a version tag | Device token compiled into the tag build | The `soto_dev_` token from **Add device** | `soto_dev_...` |
-| `SIMPLEOTA_API_TOKEN` | Secret | Required only to upload | Project token the release action uses to upload and start the rollout | **Project API tokens**, **Issue token**, with the `api` scope | `soto_proj_...` |
+| `SIMPLEOTA_REGISTRATION_TOKEN` | Secret | Required on a version tag | Registration token compiled into the tag build | **Registration tokens**, **New**, **Create registration token** | `soto_reg_...` |
+| `SIMPLEOTA_API_TOKEN` | Secret | Required only to upload | Project token the release action uses to upload and start the rollout | **Issue API token** on the project page | `soto_proj_...` |
 | `SIMPLEOTA_PROJECT_ID` | Variable | Required only to upload | Project UUID the release action uploads into | **Project ID** on the project page | a UUID |
 | `SIMPLEOTA_CHIP` | Variable | Optional | Chip the tag build, pull requests, and pushes to `main` compile | The same chip you passed to `idf.py set-target` | `esp32s3` |
 
-On a pull request or a push to `main`, the workflow copies `sdkconfig.secrets.example` and builds that, so it does not need the Wi-Fi secrets, the device token, or the API token, though it still uses `SIMPLEOTA_CHIP` when that variable is set.
+On a pull request or a push to `main`, the workflow copies `sdkconfig.secrets.example` and builds that, so it does not need the Wi-Fi secrets, the registration token, or the API token, though it still uses `SIMPLEOTA_CHIP` when that variable is set.
 
-On a tag whose name starts with `v`, the workflow writes `sdkconfig.secrets` from `SIMPLEOTA_WIFI_SSID`, `SIMPLEOTA_WIFI_PASSWORD`, and `SIMPLEOTA_DEVICE_TOKEN`, then builds, so the two Wi-Fi secrets must match the network the board uses or the OTA image will not reconnect. If any of those three is missing, the build fails with `Missing secret <name>.` and nothing is uploaded. The same failure happens when a secret contains a newline (`Secret <name> contains a newline.`) or is still a placeholder from the example file (`Secret <name> is still a placeholder.`), which means its value is `your-ssid`, `your-password`, or `your-device-token`.
+On a tag whose name starts with `v`, the workflow writes `sdkconfig.secrets` from `SIMPLEOTA_WIFI_SSID`, `SIMPLEOTA_WIFI_PASSWORD`, and `SIMPLEOTA_REGISTRATION_TOKEN`, then builds, so the two Wi-Fi secrets must match the network the board uses or the OTA image will not reconnect. If any of those three is missing, the build fails with `Missing secret <name>.` and nothing is uploaded. The same failure happens when a secret contains a newline (`Secret <name> contains a newline.`) or is still a placeholder from the example file (`Secret <name> is still a placeholder.`), which means its value is `your-ssid`, `your-password`, or `your-registration-token`. A `SIMPLEOTA_REGISTRATION_TOKEN` that does not start with `soto_reg_` also fails, with `The registration token must start with soto_reg_.`
 
 If `SIMPLEOTA_CHIP` is empty or unset, the build uses `esp32`. If it is anything other than the six chips listed above, the build fails with `Unsupported SIMPLEOTA_CHIP '<value>'. Supported chips: esp32, esp32s2, esp32s3, esp32c3, esp32c6, esp32h2.`
 
@@ -286,7 +277,23 @@ example: build 2 confirmed
 
 The same check-in also logs `simpleota: check: no update (up_to_date)` right after those lines, because the board is now on the latest build.
 
+The board keeps its device token through updates and rollbacks, so `registered` does not appear again. If a trial image has to register and is told to wait for your permission (`approval_required`), the component confirms it too, because it reached SimpleOTA with a valid registration token.
+
 The bootloader rollback setting from the first USB flash is what makes that trial safe. A new image gets exactly one attempt until it is confirmed, and if it crashes or loses power before then, the next boot returns to the previous application, which is still in the other OTA slot. The component also gives the new image 300 seconds, the window in the trial line above, to finish a successful check-in, and if it stays running but never confirms in that window, the monitor shows `simpleota: confirm_timeout: rolling back to build 0` and the board reboots into the previous application, which here is the build 0 image from your first USB flash. The boot that comes back logs `simpleota: back on the previous image (confirm_timeout)`, and because the previous build number is restored, a later fixed release can be offered again.
+
+## Moving from a device token
+
+Use these steps if your boards run an earlier copy of this starter, with a device token compiled in. The [moving guide](https://wiki.simpleota.com/guides/moving-to-registration-tokens/) covers the details.
+
+1. Update your copy to this version of the starter. Registration needs `wassie-dev/simpleota` 1.3.0, which `main/idf_component.yml` sets.
+2. Create a registration token as described under Set up SimpleOTA.
+3. In `sdkconfig.secrets`, replace `CONFIG_EXAMPLE_SIMPLEOTA_TOKEN` with `CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN` and set it to the registration token. Then delete `sdkconfig` and run `idf.py set-target` again.
+4. In GitHub, add the `SIMPLEOTA_REGISTRATION_TOKEN` secret, which replaces `SIMPLEOTA_DEVICE_TOKEN`.
+5. Try one board before you push a tag, because a tag rolls out to every board on the `stable` channel. Do one of these:
+   - Over USB: first pause or complete every active deployment on the **Deployments** page, which **Advanced** mode shows, and do not resume it. A USB-flashed board reports build 0, so an active deployment would put the old firmware back as soon as the board registers. Then build and flash the board.
+   - Over the air: upload a new build and deploy it to one board or a small percentage, as the moving guide describes.
+6. The board is marked **Waiting to register** in the **Devices** list. Select it and click **Allow registration**, then reset the board so it asks again right away.
+7. Leave **Accept new boards** turned on, push a release tag, and allow the other boards the same way after they update. If several boards shared a device token, those whose device ID is not in the project register as new devices instead of showing **Waiting to register**.
 
 ## Troubleshooting
 
@@ -296,13 +303,15 @@ These are the failures the scripts and the workflow print.
 
 When `scripts/secrets.sh` rejects the file, the message is one of the lines listed under Add local secrets, which explains each one.
 
-The three secret errors below quote `SIMPLEOTA_WIFI_SSID`, and the same wording applies to `SIMPLEOTA_WIFI_PASSWORD` and `SIMPLEOTA_DEVICE_TOKEN`. A refused token logs HTTP 401 or HTTP 403 in the same two lines.
+The three secret errors below quote `SIMPLEOTA_WIFI_SSID`, and the same wording applies to `SIMPLEOTA_WIFI_PASSWORD` and `SIMPLEOTA_REGISTRATION_TOKEN`.
 
 `Missing secret SIMPLEOTA_WIFI_SSID.` The tag build stops and nothing is uploaded, which also happens when the secret exists but is empty, so add or fill in the secret on the **Secrets** tab.
 
 `Secret SIMPLEOTA_WIFI_SSID contains a newline.` One of the three release secrets contains a line break, so enter it again as a single line.
 
-`Secret SIMPLEOTA_WIFI_SSID is still a placeholder.` The secret still holds `your-ssid`, `your-password`, or `your-device-token`, so replace it with the real network name, password, or device token.
+`Secret SIMPLEOTA_WIFI_SSID is still a placeholder.` The secret still holds `your-ssid`, `your-password`, or `your-registration-token`, so replace it with the real network name, password, or registration token.
+
+`The registration token must start with soto_reg_.` The value is another kind of token, such as a device token or a project token. Create a registration token as described under Set up SimpleOTA.
 
 `Unsupported SIMPLEOTA_CHIP 'esp32c2'. Supported chips: esp32, esp32s2, esp32s3, esp32c3, esp32c6, esp32h2.` The chip variable is not one of those six names, so fix `SIMPLEOTA_CHIP` on the **Variables** tab or remove it to build `esp32`. This check runs on tags, pull requests, and pushes to `main`.
 
@@ -314,7 +323,13 @@ The job summary heading `SimpleOTA upload skipped` means the tag compiled but wa
 
 `wifi: disconnected; retrying` The board cannot join the network compiled into this firmware, which comes from `sdkconfig.secrets` on a USB flash and from `SIMPLEOTA_WIFI_SSID` and `SIMPLEOTA_WIFI_PASSWORD` on a tag build. The version line does not appear until `wifi: got IP`, so check the SSID and password, then flash again.
 
-`simpleota: server rejected the token (HTTP 401)` The server refused the check-in, and since this firmware sends the device token (`soto_dev_`), that token either does not match this device or was copied wrong. The next line is `simpleota: check: failed (HTTP 401)`, and a 403 refusal prints both lines with 403 in place of 401. The `device=` value in the init line is the id the token has to be issued for.
+`simpleota: server rejected the token (HTTP 401)` If `registration failed` or `not registered` follows, see those entries below. For example, a board whose device token was revoked logs `not registered (approval_required)` and needs **Allow registration**, not a new flash. If neither follows, check the token in `sdkconfig.secrets`. A local `idf.py build` does not run `scripts/secrets.sh`, so a leftover placeholder or another value that does not start with `soto_reg_` is sent as a check-in token instead of registering the board, and SimpleOTA rejects it unless it is an older token that still works for check-ins. Put the registration token in `sdkconfig.secrets`, delete `sdkconfig`, run `idf.py set-target` again with the same chip, then build and flash.
+
+`simpleota: registration failed (HTTP 401)` SimpleOTA does not know the registration token, or it was revoked. Check the token compiled into this firmware, or create a new one.
+
+`simpleota: not registered (approval_required)` The registration token works, but the project already has a device with this id and the board could not show that device's token. That happens after `erase-flash`, after a USB flash with a different registration token, or when an update moves a board from firmware with a compiled-in device token. The board keeps running and keeps asking, but gets no updates until you allow it. While it waits, `check: failed (HTTP 200)` or `check: failed (HTTP 401)` is normal. If you erased, reflashed, or moved this board yourself, open the device, which is marked **Waiting to register** in the **Devices** list, and click **Allow registration**. Otherwise leave the request, because it may come from another board that uses the same id.
+
+`simpleota: not registered (registration_closed)` The board is new and **Accept new boards** is off on the project page. For any other status in the parentheses, see [When a device does not register](https://github.com/wassie-dev/simpleOTAClient-ESP-IDF/blob/v1.3.0/simpleota/README.md#when-a-device-does-not-register) in the component's README.
 
 `example: update failed: checksum_mismatch` The download did not match the checksum, so the board stayed on its current firmware. The component logs `simpleota: update failed: checksum_mismatch` and `simpleota: status failed build 2 checksum_mismatch` for the same failure, with the offered build number in place of 2. Other failures use the same `example: update failed:` line with a different reason.
 

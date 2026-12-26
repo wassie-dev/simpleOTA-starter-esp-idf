@@ -1,14 +1,16 @@
 /**
  * SimpleOTA starter: managed OTA updates for an ESP-IDF project.
  *
- * Flow: bring up Wi-Fi, initialize SimpleOTA with a device token, start the
- * managed task. The component checks for updates on its interval, downloads
- * and flashes offered firmware (SHA-256 verified), reboots into it as a
- * bootloader-supervised trial, and confirms it on the first successful
- * check-in after boot. If the new image crashes or never confirms, the
- * bootloader rolls back to this image.
+ * Flow: bring up Wi-Fi, initialize SimpleOTA with the project's registration
+ * token, start the managed task. On its first check the board registers, gets
+ * a device token of its own and keeps it in NVS for every later check. The
+ * component checks for updates on its interval, downloads and flashes offered
+ * firmware (SHA-256 verified), reboots into it as a bootloader-supervised
+ * trial, and confirms it on the first successful check-in after boot, or when
+ * its registration waits for approval. If the new image crashes or never
+ * confirms, the bootloader rolls back to this image.
  *
- * Wi-Fi credentials and the device token come from sdkconfig.secrets.
+ * Wi-Fi credentials and the registration token come from sdkconfig.secrets.
  */
 
 #include <inttypes.h>
@@ -89,7 +91,7 @@ void app_main(void) {
 
     const esp_app_desc_t *app = esp_app_get_description();
     simpleota_config_t cfg = {
-        .token = CONFIG_EXAMPLE_SIMPLEOTA_TOKEN,
+        .token = CONFIG_EXAMPLE_SIMPLEOTA_REGISTRATION_TOKEN,
         /* device_id defaults to the Wi-Fi MAC; chip_family to this target. */
         .version_label = app->version,
         .event_cb = on_ota_event,
